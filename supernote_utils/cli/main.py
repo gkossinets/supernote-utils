@@ -132,6 +132,9 @@ examples:
 
   # Process one page at a time (disable batching)
   supernote transcribe input.note -o output.md --batch-size 1 --page-separator
+
+  # Add personal context (names, spellings) from a file to the prompt
+  supernote transcribe input.note -o output.md --context ~/notes/names.md
         """
     )
     transcribe_parser.add_argument(
@@ -213,6 +216,20 @@ examples:
              "'auto' (default) reads a YYYYMMDD or YYYY-MM-DD date from each input filename and "
              "does nothing for files without one; 'off' disables the hint and the check; "
              "a date (YYYY-MM-DD) is used for every input"
+    )
+    context_group = transcribe_parser.add_mutually_exclusive_group()
+    context_group.add_argument(
+        "--context",
+        metavar="FILE",
+        help="Add the text of FILE to the transcription prompt, e.g. a list of names and "
+             "spellings that appear in your notes. Without this flag, "
+             "$XDG_CONFIG_HOME/supernote-utils/context.md (default "
+             "~/.config/supernote-utils/context.md) is used if it exists"
+    )
+    context_group.add_argument(
+        "--no-context",
+        action="store_true",
+        help="Do not add the default context file to the prompt"
     )
     transcribe_parser.add_argument(
         "--plain-text",

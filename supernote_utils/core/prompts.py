@@ -72,5 +72,5 @@ def get_prompt(additional_instructions: str = "", expected_date: date | None = N
     if expected_date:
         prompt = f"{prompt}\n{date_hint(expected_date)}\n"
     if additional_instructions:
-        return f"{prompt}\n\nAdditional instructions: {additional_instructions}\n\n"
+        return f"{prompt}\n\n**Additional instructions:**\n\n{additional_instructions}\n"
     return prompt

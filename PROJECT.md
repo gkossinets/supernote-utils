@@ -14,6 +14,7 @@ The CLI is feature-complete for the core use case: transcribing handwritten note
 - `-t` flag for output type: `markdown`, `plain-text`, `pdf`
 - Providers: Anthropic (Claude), Google (Gemini, via `google-genai`), OpenAI (Responses API, optional `[openai]` extra), Ollama (local)
 - Batch processing (default: 5 pages per API call); configurable with `--batch-size`
+- Personal context file added to the prompt: `--context FILE`, or `~/.config/supernote-utils/context.md` by default; `--no-context` skips it
 - `supernote convert input.note [-o output.pdf]` for visual PDF rendering from .note files
 - `supernote list-models` queries all providers for available models
 - Offline unit test suite in `test/` (provider SDK clients are mocked; no API keys needed)
@@ -46,6 +47,8 @@ The CLI is feature-complete for the core use case: transcribing handwritten note
 **BYOK (bring your own key)** — no bundled API credits. Provider keys come from env vars. Default model is the `gemini-flash` shortcut (`gemini-3.8-flash`, best free-tier option).
 
 **Temperature default: 1.0** — set at the provider level; users can override with `--temperature`. Only Gemini and Ollama use it. Google recommends 1.0 for Gemini 3+, and on Ollama 0.1, 0.5 and 1.0 made no measurable difference (2026-11-27).
+
+**Personal context file (2026-12-12):** In a real notes corpus, most misread names were close to the correct name (one or two letters off), which a list of names can fix. A few were too far from the right name for any prompt to help. A list of names is personal, so it doesn't belong in `DEFAULT_PROMPT`. `--context FILE`, or `$XDG_CONFIG_HOME/supernote-utils/context.md` (default `~/.config/...`) when it exists, adds the file's text to the end of the prompt under a bold "Additional instructions" heading on its own line (multi-line lists used to run on from the label). It goes after the generic rules, so the start of the prompt is the same in every request. The file is read once per run, before any API call, so a missing `--context` path fails before anything is sent. Not yet measured: whether a list of names causes over-correction (a name that really is written in the note gets replaced by a similar listed name). A post-transcription replacement map for unambiguous misspellings was considered and deferred.
 
 **No temperature for Claude or OpenAI (2026-11-26):** current Claude models accept only default sampling, and anthropic SDK 2.x has no `temperature` parameter. Current OpenAI models return a 400 if it is sent. Both providers drop the value and warn when `--temperature` is set. Gemini (3+ pinned to 1.0 unless overridden) and Ollama still use it.
 

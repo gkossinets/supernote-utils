@@ -71,8 +71,14 @@ class TestGetPrompt:
 
     def test_hint_and_additional_instructions_both_present(self):
         prompt = get_prompt("Keep Cyrillic as is.", expected_date=date(2026, 9, 20))
-        assert "Additional instructions: Keep Cyrillic as is." in prompt
+        assert "Keep Cyrillic as is." in prompt
         assert "2026-09-20" in prompt
+
+    def test_additional_instructions_start_on_their_own_line(self):
+        # A context file is usually a multi-line list; it should not run on from the heading
+        prompt = get_prompt("- Greg Eirich\n- Laura Noren")
+        assert prompt.startswith(DEFAULT_PROMPT)
+        assert "**Additional instructions:**\n\n- Greg Eirich\n- Laura Noren" in prompt
 
 
 class TestTranscriberUsesHint:

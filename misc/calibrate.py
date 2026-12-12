@@ -113,9 +113,12 @@ def run_transcription(
     input_path: Path,
     model_spec: str,
     temperature: float,
+    context: str = "",
 ) -> tuple[str, float, str]:
     """
     Transcribe input_path with model_spec at temperature.
+
+    context, if given, is added to the prompt as additional instructions.
 
     Returns:
         (text, runtime_seconds, error_message)
@@ -130,6 +133,7 @@ def run_transcription(
         transcription_config = TranscriptionConfig(
             temperature=temperature,
             batch_size=5 if is_multipage else 1,
+            additional_prompt=context,
         )
         transcriber = Transcriber(provider, transcription_config)
         text = transcriber.transcribe_images(images, output=None, plain_text=True)
@@ -352,6 +356,13 @@ examples:
         default=[],
         help="Additional model specs to include (e.g., anthropic:claude-opus-5-5)",
     )
+    parser.add_argument(
+        "--context",
+        type=Path,
+        metavar="FILE",
+        help="Add the text of FILE to the prompt, as 'supernote transcribe --context' does. "
+             "Unlike transcribe, the default context file is never read, so runs stay comparable",
+    )
 
     args = parser.parse_args()
 
@@ -363,6 +374,12 @@ examples:
         sys.exit(1)
 
     reference_text = args.reference.read_text(encoding="utf-8").strip()
+    context = ""
+    if args.context:
+        if not args.context.is_file():
+            print(f"Error: Context file not found: {args.context}", file=sys.stderr)
+            sys.exit(1)
+        context = args.context.read_text(encoding="utf-8").strip()
     metrics_calc = TranscriptionMetrics()
 
     configs = build_test_configs(
@@ -381,6 +398,8 @@ examples:
 
     print(f"\nInput:     {args.input}", file=sys.stderr)
     print(f"Reference: {args.reference}", file=sys.stderr)
+    if args.context:
+        print(f"Context:   {args.context}", file=sys.stderr)
     print(f"Configs:   {len(configs)}\n", file=sys.stderr)
 
     results = []
@@ -402,7 +421,7 @@ examples:
             })
             continue
 
-        text, runtime, error = run_transcription(args.input, model_spec, temperature)
+        text, runtime, error = run_transcription(args.input, model_spec, temperature, context)
 
         if error:
             print(f"  Error: {error}", file=sys.stderr)

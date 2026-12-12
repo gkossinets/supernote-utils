@@ -12,8 +12,8 @@ import pytest
 from PIL import Image
 
 from supernote_utils.cli import transcribe as transcribe_cli
-from supernote_utils.cli.main import date_hint_arg
-from supernote_utils.cli.transcribe import resolve_expected_date, transcribe_file
+from supernote_utils.cli.main import date_hint_arg, main
+from supernote_utils.cli.transcribe import default_context_path, load_context, resolve_expected_date, transcribe_file
 from supernote_utils.providers.base import VisionProvider
 
 
@@ -44,10 +44,18 @@ def make_args(inputs: List[Path], **overrides) -> argparse.Namespace:
     values = dict(
         input=[str(p) for p in inputs], output=None, directory=None, format="markdown",
         plain_text=False, model="mock", temperature=1.0, batch_size=5, page_separator=False,
-        pdf=None, force_render=False, dpi=150, date_hint="auto",
+        pdf=None, force_render=False, dpi=150, date_hint="auto", context=None, no_context=False,
     )
     values.update(overrides)
     return argparse.Namespace(**values)
+
+
+@pytest.fixture(autouse=True)
+def isolated_config_home(tmp_path: Path, monkeypatch) -> Path:
+    """Point the default context lookup at an empty temp dir, never the real ~/.config."""
+    config_home = tmp_path / "config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    return config_home
 
 
 @pytest.fixture
@@ -153,3 +161,104 @@ class TestBatchSizeDefault:
             make_args([], batch_size=None), is_multipage=False, provider=RecordingProvider("x")
         )
         assert config.batch_size == 1
+
+
+class TestDefaultContextPath:
+    def test_uses_xdg_config_home(self, isolated_config_home):
+        assert default_context_path() == isolated_config_home / "supernote-utils" / "context.md"
+
+    def test_falls_back_to_dot_config(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+        monkeypatch.setenv("HOME", str(tmp_path))
+        assert default_context_path() == tmp_path / ".config" / "supernote-utils" / "context.md"
+
+
+def write_default_context(config_home: Path, text: str) -> Path:
+    path = config_home / "supernote-utils" / "context.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class TestLoadContext:
+    def test_no_file_anywhere_gives_empty(self):
+        assert load_context(None, no_context=False) == ""
+
+    def test_default_file_is_read(self, isolated_config_home):
+        write_default_context(isolated_config_home, "Names: Greg Eirich\n")
+        assert load_context(None, no_context=False) == "Names: Greg Eirich"
+
+    def test_explicit_file_overrides_default(self, isolated_config_home, tmp_path):
+        write_default_context(isolated_config_home, "default")
+        explicit = tmp_path / "mine.md"
+        explicit.write_text("explicit", encoding="utf-8")
+        assert load_context(str(explicit), no_context=False) == "explicit"
+
+    def test_no_context_skips_default(self, isolated_config_home):
+        write_default_context(isolated_config_home, "default")
+        assert load_context(None, no_context=True) == ""
+
+    def test_missing_explicit_file_raises(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            load_context(str(tmp_path / "absent.md"), no_context=False)
+
+    def test_whitespace_only_file_gives_empty(self, isolated_config_home):
+        write_default_context(isolated_config_home, "  \n\n")
+        assert load_context(None, no_context=False) == ""
+
+    def test_reports_which_file_is_used(self, isolated_config_home, capsys):
+        path = write_default_context(isolated_config_home, "x")
+        load_context(None, no_context=False)
+        assert f"Context: {path}" in capsys.readouterr().err
+
+
+class TestContextReachesPrompt:
+    def test_per_file_mode(self, monkeypatch, dated_png, isolated_config_home):
+        write_default_context(isolated_config_home, "Prefer the spelling Akinčano.")
+        provider = use_provider(monkeypatch, "Text.")
+        transcribe_file(make_args([dated_png]))
+        assert "Prefer the spelling Akinčano." in provider.prompts[0]
+
+    def test_combined_mode(self, monkeypatch, dated_png, tmp_path):
+        context = tmp_path / "ctx.md"
+        context.write_text("Prefer the spelling Akinčano.", encoding="utf-8")
+        provider = use_provider(monkeypatch, "Text.")
+        transcribe_file(make_args([dated_png], output=str(tmp_path / "all.md"), context=str(context)))
+        assert "Prefer the spelling Akinčano." in provider.prompts[0]
+
+    def test_no_context_flag(self, monkeypatch, dated_png, isolated_config_home):
+        write_default_context(isolated_config_home, "Prefer the spelling Akinčano.")
+        provider = use_provider(monkeypatch, "Text.")
+        transcribe_file(make_args([dated_png], no_context=True))
+        assert "Akinčano" not in provider.prompts[0]
+
+    def test_missing_explicit_file_exits_before_any_call(self, monkeypatch, dated_png, tmp_path, capsys):
+        provider = use_provider(monkeypatch, "Text.")
+        with pytest.raises(SystemExit) as exc:
+            transcribe_file(make_args([dated_png], context=str(tmp_path / "absent.md")))
+        assert exc.value.code == 1
+        assert provider.prompts == []
+        assert "absent.md" in capsys.readouterr().err
+
+
+class TestContextFlags:
+    def parse(self, monkeypatch, argv: List[str]) -> argparse.Namespace:
+        captured = {}
+        monkeypatch.setattr(transcribe_cli, "transcribe_file", lambda args: captured.setdefault("args", args))
+        monkeypatch.setattr("sys.argv", ["supernote", "transcribe", "in.png", *argv])
+        main()
+        return captured["args"]
+
+    def test_defaults(self, monkeypatch):
+        args = self.parse(monkeypatch, [])
+        assert args.context is None and args.no_context is False
+
+    def test_context_file(self, monkeypatch):
+        assert self.parse(monkeypatch, ["--context", "names.md"]).context == "names.md"
+
+    def test_no_context(self, monkeypatch):
+        assert self.parse(monkeypatch, ["--no-context"]).no_context is True
+
+    def test_flags_are_mutually_exclusive(self, monkeypatch):
+        with pytest.raises(SystemExit):
+            self.parse(monkeypatch, ["--context", "names.md", "--no-context"])

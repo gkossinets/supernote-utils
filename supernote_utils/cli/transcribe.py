@@ -3,6 +3,7 @@
 Unified transcribe command handler
 """
 
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -34,8 +35,50 @@ def _build_provider(args):
     )
 
 
+def default_context_path() -> Path:
+    """Return where the personal context file is looked for when --context is not given.
+
+    Follows the XDG convention: $XDG_CONFIG_HOME/supernote-utils/context.md, falling back
+    to ~/.config/supernote-utils/context.md.
+    """
+    config_home = os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')
+    return Path(config_home) / 'supernote-utils' / 'context.md'
+
+
+def load_context(context: str | None, no_context: bool) -> str:
+    """Read the personal context text that is added to every transcription prompt.
+
+    Personal details (names, spellings) stay in a file on the user's machine so the
+    shared prompt in prompts.py stays generic.
+
+    Args:
+        context: Path given with --context, or None to use the default file if it exists.
+        no_context: True when --no-context was given; the default file is then ignored.
+
+    Returns:
+        The file's text with surrounding whitespace removed, or "" when there is none.
+
+    Raises:
+        FileNotFoundError: If a file named with --context does not exist.
+    """
+    if context:
+        path = Path(context).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"Context file not found: {path}")
+    elif no_context:
+        return ""
+    else:
+        path = default_context_path()
+        if not path.is_file():
+            return ""
+    text = path.read_text(encoding='utf-8').strip()
+    if text:
+        print(f"Context: {path}", file=sys.stderr)
+    return text
+
+
 def _build_transcription_config(
-    args, is_multipage: bool, expected_date: date | None = None, provider=None
+    args, is_multipage: bool, expected_date: date | None = None, provider=None, context: str = ""
 ) -> TranscriptionConfig:
     """Create a TranscriptionConfig from CLI args.
 
@@ -50,6 +93,7 @@ def _build_transcription_config(
         temperature=args.temperature,
         page_separator=args.page_separator if hasattr(args, 'page_separator') and is_multipage else False,
         batch_size=batch_size,
+        additional_prompt=context,
         expected_date=expected_date,
     )
 
@@ -133,6 +177,7 @@ def _transcribe_combined(
     output_path: Path,
     target_format: str,
     plain_text: bool,
+    context: str = "",
 ) -> None:
     """Transcribe all inputs and write combined result to a single output file."""
     if target_format == 'pdf':
@@ -162,7 +207,9 @@ def _transcribe_combined(
             _warn_format_specific(args, input_path)
             is_multipage = factory.is_multipage_format(input_path)
             expected_date = _expected_date_for(args, input_path)
-            transcription_config = _build_transcription_config(args, is_multipage, expected_date, provider)
+            transcription_config = _build_transcription_config(
+                args, is_multipage, expected_date, provider, context
+            )
             extract_kwargs = _get_extract_kwargs(args, input_path)
             images = factory.extract_images(input_path, **extract_kwargs)
             transcriber = Transcriber(provider, transcription_config)
@@ -187,6 +234,7 @@ def _transcribe_per_file(
     target_format: str,
     target_dir: Path | None,
     plain_text: bool,
+    context: str = "",
 ) -> None:
     """Transcribe each input file to its own output, continuing past errors."""
     # Check all files exist before starting
@@ -219,7 +267,9 @@ def _transcribe_per_file(
                 _warn_format_specific(args, input_path)
                 is_multipage = factory.is_multipage_format(input_path)
                 expected_date = _expected_date_for(args, input_path)
-                transcription_config = _build_transcription_config(args, is_multipage, expected_date, provider)
+                transcription_config = _build_transcription_config(
+                    args, is_multipage, expected_date, provider, context
+                )
                 extract_kwargs = _get_extract_kwargs(args, input_path)
                 images = factory.extract_images(input_path, **extract_kwargs)
                 transcriber = Transcriber(provider, transcription_config)
@@ -256,13 +306,19 @@ def transcribe_file(args):
             print("Error: -o/--output and -d/--directory are mutually exclusive.", file=sys.stderr)
             sys.exit(1)
 
+        # Read once, before any API call, so a bad --context path fails fast.
+        # PDF output is a visual render with no prompt, so it needs no context.
+        context = ""
+        if target_format != 'pdf':
+            context = load_context(getattr(args, 'context', None), getattr(args, 'no_context', False))
+
         if target_dir:
             target_dir.mkdir(parents=True, exist_ok=True)
 
         if output_path:
-            _transcribe_combined(args, input_paths, output_path, target_format, plain_text)
+            _transcribe_combined(args, input_paths, output_path, target_format, plain_text, context)
         else:
-            _transcribe_per_file(args, input_paths, target_format, target_dir, plain_text)
+            _transcribe_per_file(args, input_paths, target_format, target_dir, plain_text, context)
 
     except KeyboardInterrupt:
         print("\nProcessing interrupted by user.", file=sys.stderr)

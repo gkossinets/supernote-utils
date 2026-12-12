@@ -139,11 +139,28 @@ supernote transcribe input.note --batch-size 1 --page-separator -o output.md
 
 # Give the expected header date explicitly (default: read it from the filename)
 supernote transcribe scan.pdf --date-hint 2026-09-20 -o output.md
+
+# Add a personal context file (names, spellings) to the prompt
+supernote transcribe input.note --context ~/notes/names.md -o output.md
 ```
 
 **Batch Processing:** By default, multi-page documents (.note, .pdf) are processed in batches of 5 pages in a single API call. This is faster and more cost-effective than processing pages individually. The batch size can be adjusted with `--batch-size`, or disabled entirely by setting it to 1. Ollama models get one page per request unless you set `--batch-size`: small local models sometimes drop a whole page from a multi-page request without any error, and local requests cost nothing. To catch dropped pages, each page in a multi-page request is tagged with a marker; any page missing from the response is transcribed again on its own, with a warning. Pages are joined with a blank line, but a sentence that runs from one page onto the next is stitched back together: when a page ends mid-sentence (a letter, digit, comma or dash) and the next starts with a lowercase letter, they are joined with a space, and a word hyphenated across the break is rejoined. With `--page-separator`, every page starts with a `---- Page N ----` line and nothing is joined.
 
 **Date headers:** Vision models often misread the year in a handwritten date header (e.g. "2026" as "2020" or "2024"), and may then shift the day or weekday so the wrong date looks consistent. The prompt tells the model to transcribe dates digit by digit and never reconcile a date with its weekday. When an input filename contains a date (`Pages 20260920.note`, `scan 2026-09-20.pdf`), it is also given to the model as a hint, and after transcription the first date in the output is checked against it. Mismatches, and weekdays that don't fit their date, are printed as warnings on stderr; the transcription itself is never changed, since a late-night entry may genuinely be headed with the next day. Use `--date-hint YYYY-MM-DD` to set the date for every input, or `--date-hint off` to disable both the hint and the check.
+
+**Personal context:** Proper nouns are the most common transcription errors, and the shared prompt can't know who appears in your notes. Put a list of names and spellings in `~/.config/supernote-utils/context.md` (or `$XDG_CONFIG_HOME/supernote-utils/context.md`), and its text is added to the end of every transcription prompt under "Additional instructions". The file stays on your machine, and the shared prompt stays the same for everyone. `--context FILE` uses another file for one run, and `--no-context` skips the default file. When a context file is used, its path is printed on stderr. For example:
+
+```markdown
+People and names that appear often in my notes. If a handwritten name looks
+close to one of these, use this spelling. If it is clearly a different name,
+transcribe what is written.
+
+- Jane Doe
+- Tomasz Wiśniewski
+- Иванов (Russian surname)
+```
+
+Keep the list to names you actually use. A name the model can't relate to the handwriting won't be fixed, and a long list can pull an unclear name toward the wrong entry. To check whether the file helps on your own pages, run `misc/calibrate.py` with and without `--context FILE` (calibration never reads the default file). Like the notes themselves, the context text is sent to whichever provider does the transcription.
 
 ### Generate PDF from .note File
 
@@ -292,8 +309,9 @@ Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc
 1. **Leave the temperature at its default**; it made no measurable difference in testing
 2. **Run the calibration script** (`misc/calibrate.py`) to find the best model for your handwriting
 3. **For non-Latin scripts** such as Cyrillic, Gemini Pro, Claude Opus and `gpt` were the most accurate; Claude Sonnet made several times more errors (see [How the models compare](#how-the-models-compare))
-4. **For privacy-sensitive content**, use Ollama with local models
-5. **Test multiple models** — different models excel at different handwriting styles and languages
+4. **For names the model keeps getting wrong**, list them in a personal context file (see [Personal context](#transcribe-files-to-markdown))
+5. **For privacy-sensitive content**, use Ollama with local models
+6. **Test multiple models** — different models excel at different handwriting styles and languages
 
 ## License
 
