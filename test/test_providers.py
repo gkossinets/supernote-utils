@@ -166,10 +166,26 @@ class TestGoogleProvider:
         with pytest.raises(ProviderAPIError, match="boom"):
             provider.transcribe_image(_image(), "PROMPT")
 
-    @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-carbon", "gemini-helium"])
-    def test_current_models_default_to_temperature_one(self, fake_genai_client, model):
-        provider = GoogleProvider(api_key="k", model=model, temperature=0.2)
-        assert provider.temperature == 1.0
+    @pytest.mark.parametrize(
+        "model", ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-carbon", "gemini-helium"]
+    )
+    def test_does_not_send_deprecated_temperature(self, fake_genai_client, capsys, model):
+        # Google ignores temperature on these models and says future ones may reject it.
+        provider = GoogleProvider(api_key="k", model=model, temperature=0.2, temperature_was_set=True)
+        provider.transcribe_image(_image(), "PROMPT")
+        config = fake_genai_client.models.generate_content.call_args.kwargs["config"]
+        assert config.temperature is None
+        assert "--temperature 0.2 is ignored" in capsys.readouterr().err
+
+    def test_no_temperature_message_unless_set(self, fake_genai_client, capsys):
+        GoogleProvider(api_key="k", model="gemini-helium")
+        assert "temperature" not in capsys.readouterr().err
+
+    def test_early_gemini_3_still_sends_temperature_one(self, fake_genai_client):
+        provider = GoogleProvider(api_key="k", model="gemini-3.1-flash-lite", temperature=0.2)
+        provider.transcribe_image(_image(), "PROMPT")
+        config = fake_genai_client.models.generate_content.call_args.kwargs["config"]
+        assert config.temperature == 1.0
 
     def test_older_models_keep_requested_temperature(self, fake_genai_client):
         provider = GoogleProvider(api_key="k", model="gemini-2.5-flash", temperature=0.2)

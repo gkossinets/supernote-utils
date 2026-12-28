@@ -270,3 +270,20 @@ def test_default_model_is_gemini_flash(monkeypatch):
     monkeypatch.setattr("sys.argv", ["supernote", "transcribe", "in.png"])
     main()
     assert captured["args"].model == "gemini-flash"
+
+
+def test_help_names_every_api_key(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["supernote", "--help"])
+    with pytest.raises(SystemExit):
+        main()
+    out = capsys.readouterr().out
+    for name in ("ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "OLLAMA_BASE_URL"):
+        assert name in out
+
+
+def test_temperature_help_recommends_no_other_value_for_ollama(monkeypatch, capsys):
+    # 0.1, 0.5 and 1.0 made no measurable difference on the benchmark.
+    monkeypatch.setattr("sys.argv", ["supernote", "transcribe", "--help"])
+    with pytest.raises(SystemExit):
+        main()
+    assert "0.5 for Ollama" not in " ".join(capsys.readouterr().out.split())

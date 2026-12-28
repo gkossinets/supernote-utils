@@ -37,7 +37,7 @@ class GoogleProvider(VisionProvider):
 
     @staticmethod
     def _is_reasoning_model(model_name: str) -> bool:
-        """Check if model is Gemini 3 or later, where Google recommends temperature 1.0.
+        """Check if model is Gemini 3 or later, which takes a thinking level.
 
         Args:
             model_name: Gemini model ID, e.g. "gemini-3.8-flash".
@@ -53,6 +53,24 @@ class GoogleProvider(VisionProvider):
         # Newer models can have no version in the ID (gemini-helium)
         return name.startswith("gemini-")
 
+    @classmethod
+    def _ignores_temperature(cls, model_name: str) -> bool:
+        """Check if model is one where Google has deprecated temperature.
+
+        Google ignores the setting on Gemini 3.5 and later and says future models may
+        reject it, so it must not be sent to them.
+
+        Args:
+            model_name: Gemini model ID, e.g. "gemini-3.8-flash".
+
+        Returns:
+            True for Gemini 3.5 and above, and for Gemini models without a version number.
+        """
+        match = re.match(r"gemini-(\d+)(?:\.(\d+))?", model_name.lower())
+        if match:
+            return (int(match.group(1)), int(match.group(2) or 0)) >= (3, 5)
+        return cls._is_reasoning_model(model_name)
+
     def __init__(
         self,
         api_key: str,
@@ -67,7 +85,7 @@ class GoogleProvider(VisionProvider):
         Args:
             api_key: Google API key
             model: Specific model name (None for default)
-            temperature: Generation temperature
+            temperature: Generation temperature (not sent to Gemini 3.5 and later)
             use_pro: If True, use the Pro-tier default; if False, use Flash (faster)
             temperature_was_set: Whether the user set the temperature explicitly
         """
@@ -87,16 +105,24 @@ class GoogleProvider(VisionProvider):
             self.actual_model = self.DEFAULT_PRO_MODEL if use_pro else self.DEFAULT_FLASH_MODEL
 
         adjusted_temperature = temperature
-        if self._is_reasoning_model(self.actual_model):
+        self._sends_temperature = not self._ignores_temperature(self.actual_model)
+        if not self._sends_temperature:
+            if temperature_was_set:
+                print(
+                    f"Warning: --temperature {temperature} is ignored for {self.actual_model} "
+                    "(Google has deprecated the setting).",
+                    file=sys.stderr,
+                )
+        elif self._is_reasoning_model(self.actual_model):
             if not temperature_was_set:
                 adjusted_temperature = 1.0
                 print(
-                    "Note: Using temperature=1.0 for Gemini 3+ reasoning model (recommended)",
+                    "Note: Using temperature=1.0 for early Gemini 3 reasoning model (recommended)",
                     file=sys.stderr,
                 )
             elif temperature < 1.0:
                 print(
-                    f"Warning: Gemini 3+ models perform best at temperature=1.0. "
+                    f"Warning: early Gemini 3 models perform best at temperature=1.0. "
                     f"Using {temperature} may cause degraded output.",
                     file=sys.stderr,
                 )
@@ -106,10 +132,8 @@ class GoogleProvider(VisionProvider):
         self.client = genai.Client(api_key=api_key)
         self._use_pro = use_pro
 
-        print(
-            f"Using {self.get_display_name()} (temperature={self.temperature})",
-            file=sys.stderr,
-        )
+        setting = f" (temperature={self.temperature})" if self._sends_temperature else ""
+        print(f"Using {self.get_display_name()}{setting}", file=sys.stderr)
 
     def transcribe_image(self, image: Image.Image, prompt: str) -> str:
         """Transcribe a single image using the Gemini API"""
@@ -118,7 +142,7 @@ class GoogleProvider(VisionProvider):
     def transcribe_images_batch(self, images: list[Image.Image], prompt: str) -> str:
         """Transcribe multiple images in a single API call"""
         config = types.GenerateContentConfig(
-            temperature=self.temperature,
+            temperature=self.temperature if self._sends_temperature else None,
             # On a Russian/English handwriting benchmark (2026-11-27), default thinking made
             # Gemini 3.8 Flash spend ~3300 output tokens and 11-143 s per page; low thinking
             # took ~250 tokens and 4 s with nearly the same accuracy, and Gemini Pro was

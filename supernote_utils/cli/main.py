@@ -54,6 +54,7 @@ def main():
 environment variables:
   ANTHROPIC_API_KEY    API key for Claude models (required for Anthropic)
   GOOGLE_API_KEY       API key for Gemini models (required for Google)
+  OPENAI_API_KEY       API key for GPT models (required for OpenAI)
   OLLAMA_BASE_URL      Base URL for Ollama server (default: http://localhost:11434)
 
 examples:
@@ -121,8 +122,8 @@ examples:
   # Use Claude Sonnet model
   supernote transcribe input.pdf -o output.md -m claude-sonnet
 
-  # Use a specific model with a custom temperature (Gemini and Ollama only)
-  supernote transcribe input.note -o output.md -m google:gemini-4-hydrogen --temperature 1.0
+  # Use a specific model with a custom temperature (mainly for Ollama)
+  supernote transcribe input.note -o output.md -m ollama:gemma4:26b-a4b --temperature 0.5
 
   # Generate both markdown and PDF output (.note files only)
   supernote transcribe input.note -o output.md --pdf output.pdf
@@ -183,9 +184,9 @@ examples:
         metavar="FLOAT",
         action=TemperatureAction,
         help="LLM generation temperature controlling randomness (default: 1.0). "
-             "Applies to Gemini and Ollama; ignored for Claude and OpenAI, whose "
-             "current models use fixed sampling. Recommended: 1.0 for Gemini, "
-             "0.5 for Ollama. Range: 0.0 to 2.0"
+             "Applies to Ollama and to Gemini models before 3.5; ignored for newer Gemini "
+             "models, Claude and OpenAI. The default is fine for all of them. "
+             "Range: 0.0 to 2.0"
     )
     transcribe_parser.add_argument(
         "--batch-size",

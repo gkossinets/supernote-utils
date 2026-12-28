@@ -50,11 +50,15 @@ The CLI is feature-complete for the core use case: transcribing handwritten note
 
 **`claude-opus` stays on Opus 5.5 (2026-12-27):** Opus 5.6 costs the same, but Anthropic requires 30-day data retention for it (not for Opus 5.5 or Sonnet 5.6), and handwritten notes are private. It works with `-m anthropic:claude-opus-5-6`, including the refusal fallback; it has not been benchmarked.
 
-**Temperature default: 1.0** — set at the provider level; users can override with `--temperature`. Only Gemini and Ollama use it. Google recommends 1.0 for Gemini 3+, and on Ollama 0.1, 0.5 and 1.0 made no measurable difference (2026-11-27).
+**Temperature default: 1.0** — set at the provider level; users can override with `--temperature`. Only Ollama and Gemini models before 3.5 use it. On Ollama, 0.1, 0.5 and 1.0 made no measurable difference (2026-11-27).
 
 **Personal context file (2026-12-12):** In a real notes corpus, most misread names were close to the correct name (one or two letters off), which a list of names can fix. A few were too far from the right name for any prompt to help. A list of names is personal, so it doesn't belong in `DEFAULT_PROMPT`. `--context FILE`, or `$XDG_CONFIG_HOME/supernote-utils/context.md` (default `~/.config/...`) when it exists, adds the file's text to the end of the prompt under a bold "Additional instructions" heading on its own line (multi-line lists used to run on from the label). It goes after the generic rules, so the start of the prompt is the same in every request. The file is read once per run, before any API call, so a missing `--context` path fails before anything is sent. Not yet measured: whether a list of names causes over-correction (a name that really is written in the note gets replaced by a similar listed name). A post-transcription replacement map for unambiguous misspellings was considered and deferred.
 
-**No temperature for Claude or OpenAI (2026-11-26):** current Claude models accept only default sampling, and anthropic SDK 2.x has no `temperature` parameter. Current OpenAI models return a 400 if it is sent. Both providers drop the value and warn when `--temperature` is set. Gemini (3+ pinned to 1.0 unless overridden) and Ollama still use it.
+**No temperature for Claude or OpenAI (2026-11-26):** current Claude models accept only default sampling, and anthropic SDK 2.x has no `temperature` parameter. Current OpenAI models return a 400 if it is sent. Both providers drop the value and warn when `--temperature` is set.
+
+**No temperature for Gemini 3.5 and later (2026-12-28):** Google has deprecated `temperature` for these models, including Gemini 4 and Helium: it ignores the value now and says future models may reject it. The provider no longer sends it, and warns when `--temperature` is set. Gemini 3.0 and 3.1 are still pinned to 1.0 unless overridden, and 2.5 uses the given value.
+
+**`calibrate.py` WER fixed (2026-12-28):** it used to divide character edits by the number of words. WER figures in reports from before this date are wrong; CER was not affected, and the results in this file use CER.
 
 **Dependency refresh (2026-11-26):** `google-generativeai` → `google-genai`, PyPDF2 → `pypdf` (PyPDF2 missed embedded images that pypdf finds), Python floor 3.11 (numpy and google-genai require it). Model IDs were checked against each provider's live model list; the old Gemini preview IDs and `gemini-flash-latest` returned 404.
 

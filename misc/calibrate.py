@@ -49,6 +49,22 @@ except LookupError:
 # Metrics
 # ---------------------------------------------------------------------------
 
+def word_error_rate(reference: str, hypothesis: str) -> float:
+    """Return the word error rate as a percentage of the reference's words.
+
+    Args:
+        reference: Correct text.
+        hypothesis: Transcribed text.
+
+    Returns:
+        Word insertions, deletions and substitutions per 100 reference words.
+    """
+    ref_words = reference.split()
+    # Lists, not joined strings: on strings, distance() counts characters
+    errors = Levenshtein.distance(ref_words, hypothesis.split())
+    return round(errors / max(len(ref_words), 1) * 100, 2)
+
+
 class TranscriptionMetrics:
     """Calculate quality metrics between a hypothesis and a reference text."""
 
@@ -67,15 +83,7 @@ class TranscriptionMetrics:
                 "semantic_sim": 0.0,
             }
 
-        ref_words = reference.split()
-        hyp_words = hypothesis.split()
-
-        wer = round(
-            Levenshtein.distance(" ".join(ref_words), " ".join(hyp_words))
-            / max(len(ref_words), 1)
-            * 100,
-            2,
-        )
+        wer = word_error_rate(reference, hypothesis)
         cer = round(
             Levenshtein.distance(reference, hypothesis) / max(len(reference), 1) * 100,
             2,
@@ -162,15 +170,12 @@ def build_test_configs(
             ])
         else:
             configs.extend([
-                # Claude and OpenAI — current models ignore temperature, so one run each
+                # Current cloud models ignore temperature, so one run each
                 {"model": "claude-sonnet", "temperature": 1.0},
                 {"model": "claude-haiku",  "temperature": 1.0},
                 {"model": "gpt",           "temperature": 1.0},
                 {"model": "gpt-mini",      "temperature": 1.0},
-                # Gemini — recommended default 1.0
-                {"model": "gemini-flash",  "temperature": 0.5},
                 {"model": "gemini-flash",  "temperature": 1.0},
-                {"model": "gemini-pro",    "temperature": 0.5},
                 {"model": "gemini-pro",    "temperature": 1.0},
             ])
 

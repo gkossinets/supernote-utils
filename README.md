@@ -173,9 +173,9 @@ supernote convert input.note          # writes input.pdf next to input.note
 
 ## Temperature Settings
 
-Temperature controls the randomness of LLM generation. The CLI default is `1.0`, and `--temperature` now matters mainly for Ollama models.
+Temperature controls the randomness of LLM generation. The CLI default is `1.0`, and `--temperature` matters mainly for Ollama models.
 
-- **Gemini:** leave it at the default. Google has [deprecated the setting](https://aistudio.google.com/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates) for Gemini 3.5 Flash and later, including the Gemini 4 models, and says that current models ignore it and future ones may reject it. The tool still sends `1.0` unless you override it, and prints a warning if you go lower.
+- **Gemini:** leave it at the default. Google has [deprecated the setting](https://aistudio.google.com/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates) for Gemini 3.5 Flash and later, including the Gemini 4 models, and says that current models ignore it and future ones may reject it. The tool doesn't send it to those models, and warns if you set it. Older Gemini models still use it.
 - **Ollama:** the default `1.0` is fine; 0.1, 0.5 and 1.0 made no measurable difference on the benchmark.
 - **Claude and OpenAI:** `--temperature` is ignored, with a warning. Current models from both providers use fixed sampling settings and reject the parameter.
 
