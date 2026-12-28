@@ -49,7 +49,7 @@ pip install -e ".[openai]"
 
 ### System Dependencies
 
-For PDF rendering support (required for PDF transcription and PDF output):
+Poppler renders PDF pages to images. You need it to transcribe PDFs that have no embedded page images, or with `--force-render`; transcribing or exporting `.note` files works without it.
 
 ```bash
 # On macOS:
@@ -87,7 +87,9 @@ export GOOGLE_API_KEY="your-key-here"
 export OPENAI_API_KEY="your-key-here"
 
 # For Ollama (local models) - no key needed, just install:
-# https://ollama.ai/
+# https://ollama.com
+# If the server isn't at http://localhost:11434, set its address:
+# export OLLAMA_BASE_URL="http://your-server:11434"
 ```
 
 ## Usage
@@ -171,13 +173,15 @@ supernote convert input.note          # writes input.pdf next to input.note
 
 ## Temperature Settings
 
-Temperature controls the randomness of LLM generation. The CLI default is `1.0`.
+Temperature controls the randomness of LLM generation. The CLI default is `1.0`, and `--temperature` now matters mainly for Ollama models.
 
-- **Gemini:** `1.0` (the default; do not lower — [Google recommends 1.0](https://ai.google.dev/gemini-api/docs/gemini-3#temperature) for Gemini 3 and later; lower values may cause looping or degraded output). The code sets Gemini 3+ models to 1.0 unless you override it, and prints a warning if you do. Gemini 3+ requests also use Google's low thinking level: on a two-page benchmark it was about 6x faster than the default level (around 4 s per page) with nearly the same accuracy.
+- **Gemini:** leave it at the default. Google has [deprecated the setting](https://aistudio.google.com/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates) for Gemini 3.5 Flash and later, including the Gemini 4 models, and says that current models ignore it and future ones may reject it. The tool still sends `1.0` unless you override it, and prints a warning if you go lower.
 - **Ollama:** the default `1.0` is fine; 0.1, 0.5 and 1.0 made no measurable difference on the benchmark.
 - **Claude and OpenAI:** `--temperature` is ignored, with a warning. Current models from both providers use fixed sampling settings and reject the parameter.
 
-Values above 1.0 increase hallucination risk and are not recommended for transcription.
+For models that use the setting, values above 1.0 increase hallucination risk and are not recommended for transcription.
+
+**Thinking level:** for Gemini 3 and later, the tool asks for Google's low thinking level. With Gemini 3.8 Flash on a two-page benchmark, that was about 6x faster than the default level (around 4 s per page) with nearly the same accuracy.
 
 ## Model Calibration
 
@@ -252,13 +256,13 @@ Run `supernote list-models` to see what's available in your environment (it prin
 
 | Shortcut | Model |
 |---|---|
-| `gemini-flash` (default) | `google:gemini-helium` — fast, free tier available |
-| `gemini`, `gemini-pro` | `google:gemini-4-hydrogen` — Google's recommended general-purpose model |
+| `gemini-flash` (default) | `google:gemini-helium` |
+| `gemini`, `gemini-pro` | `google:gemini-4-hydrogen` |
 | `claude`, `claude-sonnet` | `anthropic:claude-sonnet-5-6` |
-| `claude-haiku` | `anthropic:claude-haiku-5-5` — faster, cheaper |
-| `claude-opus` | `anthropic:claude-opus-5-5` — most capable Claude, about 2× Sonnet's price |
+| `claude-haiku` | `anthropic:claude-haiku-5-5` |
+| `claude-opus` | `anthropic:claude-opus-5-5` |
 | `gpt`, `openai` | `openai:gpt-6.2-sol` |
-| `gpt-mini` | `openai:gpt-6-luna` — faster, cheaper |
+| `gpt-mini` | `openai:gpt-6-luna` |
 | `ollama` | Auto-detected local vision model, preferring `gemma4:26b-a4b` |
 
 **Data use:** on the Gemini API's free tier, Google uses what you send to improve its products; for private notes, use a paid key or a local model. The `claude-opus` shortcut stays on Opus 5.5 because Anthropic requires 30-day data retention for Opus 5.6. To use 5.6 anyway, pass `-m anthropic:claude-opus-5-6`.
@@ -302,7 +306,7 @@ Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc
 │   ├── providers/           # LLM provider implementations
 │   ├── sources/             # File source handlers
 │   └── note_format/         # Supernote .note file format parser
-├── test/                    # Unit tests (tests that need a .note fixture skip without one)
+├── test/                    # Unit tests (offline; no API keys needed)
 ├── misc/                    # Model calibration
 │   ├── calibrate.py             # Model comparison script
 │   └── benchmark/               # Texts to copy by hand for a benchmark
@@ -311,7 +315,7 @@ Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc
 
 ## Tips for Best Results
 
-1. **Leave the temperature at its default**; it made no measurable difference in testing
+1. **Leave the temperature at its default**; most cloud models ignore it, and it made no measurable difference with local models
 2. **Run the calibration script** (`misc/calibrate.py`) to find the best model for your handwriting
 3. **For non-Latin scripts** such as Cyrillic, the Gemini 4 models, Gemini Helium, Claude Sonnet, Claude Opus and `gpt` were the most accurate (see [How the models compare](#how-the-models-compare))
 4. **For names the model keeps getting wrong**, list them in a personal context file (see [Personal context](#transcribe-files-to-markdown))
