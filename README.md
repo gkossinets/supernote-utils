@@ -279,22 +279,22 @@ Run `supernote list-models` to see what's available in your environment (it prin
 
 ### How the models compare
 
-| Model | Runs on | Time per page | Errors, Russian | Errors, English |
-|---|---|---|---|---|
-| `google:gemini-4-neon` | cloud | ~10 s | 0% | 0.1% |
-| `gemini-flash` (default) | cloud | ~4 s | 0–0.1% | 0.1% |
-| `google:gemini-4-carbon` | cloud | ~5 s | 0–0.1% | 0.1% |
-| `gemini-pro` | cloud | ~5 s | 0–0.3% | 0.1% |
-| `claude-sonnet` | cloud | ~3 s | 0–0.8% | 0.1% |
-| `claude-opus` | cloud | ~8 s | 0.3–0.8% | 0% |
-| `gpt` | cloud | ~6 s | 0.4–0.9% | 0–0.1% |
-| `google:gemini-3.8-flash` | cloud | ~4 s | 0.5–1.2% | 0.1% |
-| `ollama:gemma4:31b-mlx` | your computer | ~15 s | 3.9–4.9% | 1.0–1.3% |
-| `ollama:gemma4:26b-a4b` | your computer | ~5 s | 7.1–9.1% | 1.0–1.1% |
-| `gpt-mini` | cloud | ~16 s | 8.5–9.2% | 0.7–1.9% |
-| `ollama:qwen3.5:9b` | your computer | ~6 s | 13–19% | 1–2% |
+| Model | Use with `-m` | Runs on | Time per page | Errors, Russian | Errors, English |
+|---|---|---|---|---|---|
+| Gemini 4 Neon | `google:gemini-4-neon` | cloud | ~10 s | 0% | 0.1% |
+| Gemini Helium (default) | `gemini-flash` | cloud | ~4 s | 0–0.1% | 0.1% |
+| Gemini 4 Carbon | `google:gemini-4-carbon` | cloud | ~5 s | 0–0.1% | 0.1% |
+| Gemini 4 Hydrogen | `gemini-pro` | cloud | ~5 s | 0–0.3% | 0.1% |
+| Claude Sonnet 5.6 | `claude-sonnet` | cloud | ~3 s | 0–0.8% | 0.1% |
+| Claude Opus 5.5 | `claude-opus` | cloud | ~8 s | 0.3–0.8% | 0% |
+| GPT-6.2 Sol | `gpt` | cloud | ~6 s | 0.4–0.9% | 0–0.1% |
+| Gemini 3.8 Flash | `google:gemini-3.8-flash` | cloud | ~4 s | 0.5–1.2% | 0.1% |
+| Gemma 4 31B (MLX) | `ollama:gemma4:31b-mlx` | your computer | ~15 s | 3.9–4.9% | 1.0–1.3% |
+| Gemma 4 26B A4B | `ollama:gemma4:26b-a4b` | your computer | ~5 s | 7.1–9.1% | 1.0–1.1% |
+| GPT-6 Luna | `gpt-mini` | cloud | ~16 s | 8.5–9.2% | 0.7–1.9% |
+| Qwen 3.5 9B | `ollama:qwen3.5:9b` | your computer | ~6 s | 13–19% | 1–2% |
 
-Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc/benchmark/) (one Russian page, one English page), four runs per model, one page per request, with the tool's current settings. Errors are the share of characters transcribed wrong. Cloud times vary with server load; local times are from an M1 Max with 64 GB of memory. `claude-haiku` was not tested. Your handwriting may rank the models differently: see [Benchmark on your own handwriting](#benchmark-on-your-own-handwriting).
+Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc/benchmark/) (one Russian page, one English page), four runs per model, one page per request, with the tool's current settings. Errors are the share of characters transcribed wrong. Cloud times vary with server load; local times are from an M1 Max with 64 GB of memory. Claude Haiku 5.5 was not tested. Your handwriting may rank the models differently: see [Benchmark on your own handwriting](#benchmark-on-your-own-handwriting).
 
 ## Project Structure
 
