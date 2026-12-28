@@ -262,3 +262,11 @@ class TestContextFlags:
     def test_flags_are_mutually_exclusive(self, monkeypatch):
         with pytest.raises(SystemExit):
             self.parse(monkeypatch, ["--context", "names.md", "--no-context"])
+
+
+def test_default_model_is_gemini_flash(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(transcribe_cli, "transcribe_file", lambda args: captured.setdefault("args", args))
+    monkeypatch.setattr("sys.argv", ["supernote", "transcribe", "in.png"])
+    main()
+    assert captured["args"].model == "gemini-flash"

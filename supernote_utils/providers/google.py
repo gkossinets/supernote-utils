@@ -33,7 +33,7 @@ class GoogleProvider(VisionProvider):
 
     # Default models for different tiers
     DEFAULT_PRO_MODEL = "gemini-4-hydrogen"
-    DEFAULT_FLASH_MODEL = "gemini-3.8-flash"
+    DEFAULT_FLASH_MODEL = "gemini-helium"
 
     @staticmethod
     def _is_reasoning_model(model_name: str) -> bool:
@@ -43,10 +43,15 @@ class GoogleProvider(VisionProvider):
             model_name: Gemini model ID, e.g. "gemini-3.8-flash".
 
         Returns:
-            True for Gemini major version 3 and above.
+            True for Gemini major version 3 and above, and for Gemini models without
+            a version number.
         """
-        match = re.match(r"gemini-(\d+)", model_name.lower())
-        return bool(match) and int(match.group(1)) >= 3
+        name = model_name.lower()
+        match = re.match(r"gemini-(\d+)", name)
+        if match:
+            return int(match.group(1)) >= 3
+        # Newer models can have no version in the ID (gemini-helium)
+        return name.startswith("gemini-")
 
     def __init__(
         self,
@@ -224,12 +229,12 @@ class GoogleProvider(VisionProvider):
             except Exception as e:
                 print(f"Could not list Gemini models from the API: {e}", file=sys.stderr)
 
-        # Static fallback: current stable models (checked November 2026)
+        # Static fallback: current stable models (checked December 2026)
         return [
             "gemini-4-carbon",
             "gemini-4-neon",
             cls.DEFAULT_PRO_MODEL,
-            "gemini-4-argon",
+            "gemini-3.8-flash",
             cls.DEFAULT_FLASH_MODEL,
             "gemini-3.5-flash-lite",
         ]

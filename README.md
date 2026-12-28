@@ -107,7 +107,7 @@ export OPENAI_API_KEY="your-key-here"
 The `supernote transcribe` command automatically detects the file format and processes it accordingly:
 
 ```bash
-# Basic usage with Gemini Flash (default) - works with any supported format
+# Basic usage with Gemini Helium (default; needs GOOGLE_API_KEY) - works with any supported format
 supernote transcribe input.note -o output.md
 supernote transcribe input.pdf -o output.md
 supernote transcribe photo.png -o output.md
@@ -252,14 +252,16 @@ Run `supernote list-models` to see what's available in your environment (it prin
 
 | Shortcut | Model |
 |---|---|
-| `gemini-flash` (default) | `google:gemini-3.8-flash` — fast, free tier available |
+| `gemini-flash` (default) | `google:gemini-helium` — fast, free tier available |
 | `gemini`, `gemini-pro` | `google:gemini-4-hydrogen` — Google's recommended general-purpose model |
-| `claude`, `claude-sonnet` | `anthropic:claude-sonnet-5-5` |
+| `claude`, `claude-sonnet` | `anthropic:claude-sonnet-5-6` |
 | `claude-haiku` | `anthropic:claude-haiku-5-5` — faster, cheaper |
 | `claude-opus` | `anthropic:claude-opus-5-5` — most capable Claude, about 2× Sonnet's price |
 | `gpt`, `openai` | `openai:gpt-6.2-sol` |
 | `gpt-mini` | `openai:gpt-6-luna` — faster, cheaper |
 | `ollama` | Auto-detected local vision model, preferring `gemma4:26b-a4b` |
+
+**Data use:** on the Gemini API's free tier, Google uses what you send to improve its products; for private notes, use a paid key or a local model. The `claude-opus` shortcut stays on Opus 5.5 because Anthropic requires 30-day data retention for Opus 5.6. To use 5.6 anyway, pass `-m anthropic:claude-opus-5-6`.
 
 **Explicit provider:model format:**
 ```bash
@@ -275,11 +277,14 @@ Run `supernote list-models` to see what's available in your environment (it prin
 
 | Model | Runs on | Time per page | Errors, Russian | Errors, English |
 |---|---|---|---|---|
+| `google:gemini-4-neon` | cloud | ~10 s | 0% | 0.1% |
+| `gemini-flash` (default) | cloud | ~4 s | 0–0.1% | 0.1% |
+| `google:gemini-4-carbon` | cloud | ~5 s | 0–0.1% | 0.1% |
 | `gemini-pro` | cloud | ~5 s | 0–0.3% | 0.1% |
+| `claude-sonnet` | cloud | ~3 s | 0–0.8% | 0.1% |
 | `claude-opus` | cloud | ~8 s | 0.3–0.8% | 0% |
 | `gpt` | cloud | ~6 s | 0.4–0.9% | 0–0.1% |
-| `gemini-flash` (default) | cloud | ~4 s | 0.5–1.2% | 0.1% |
-| `claude` (Sonnet) | cloud | ~3.5 s | 2.0–2.5% | 0–0.1% |
+| `google:gemini-3.8-flash` | cloud | ~4 s | 0.5–1.2% | 0.1% |
 | `ollama:gemma4:31b-mlx` | your computer | ~15 s | 3.9–4.9% | 1.0–1.3% |
 | `ollama:gemma4:26b-a4b` | your computer | ~5 s | 7.1–9.1% | 1.0–1.1% |
 | `gpt-mini` | cloud | ~16 s | 8.5–9.2% | 0.7–1.9% |
@@ -308,7 +313,7 @@ Measured on a two-page handwritten copy of the texts in [`misc/benchmark/`](misc
 
 1. **Leave the temperature at its default**; it made no measurable difference in testing
 2. **Run the calibration script** (`misc/calibrate.py`) to find the best model for your handwriting
-3. **For non-Latin scripts** such as Cyrillic, Gemini Pro, Claude Opus and `gpt` were the most accurate; Claude Sonnet made several times more errors (see [How the models compare](#how-the-models-compare))
+3. **For non-Latin scripts** such as Cyrillic, the Gemini 4 models, Gemini Helium, Claude Sonnet, Claude Opus and `gpt` were the most accurate (see [How the models compare](#how-the-models-compare))
 4. **For names the model keeps getting wrong**, list them in a personal context file (see [Personal context](#transcribe-files-to-markdown))
 5. **For privacy-sensitive content**, use Ollama with local models
 6. **Test multiple models** — different models excel at different handwriting styles and languages

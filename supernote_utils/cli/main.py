@@ -60,7 +60,7 @@ examples:
   # List available models
   supernote list-models
 
-  # Transcribe files (auto-detects format, uses Gemini Flash by default)
+  # Transcribe files (auto-detects format, uses Gemini Helium by default)
   supernote transcribe input.note -o output.md
   supernote transcribe input.pdf -o output.md
   supernote transcribe -t markdown *.note -d transcribed/

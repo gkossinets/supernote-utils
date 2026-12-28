@@ -20,7 +20,9 @@ except ImportError:
 # instead of returning nothing. Haiku has no server-side fallback.
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _FALLBACK_MODELS = {
+    "claude-sonnet-5-6",
     "claude-sonnet-5-5",
+    "claude-opus-5-6",
     "claude-opus-5-5",
     "claude-opus-5",
     "claude-fable-5-1",
@@ -35,9 +37,10 @@ _MAX_TOKENS = 16000
 class AnthropicProvider(VisionProvider):
     """Provider for Anthropic Claude vision models"""
 
-    DEFAULT_SONNET_MODEL = "claude-sonnet-5-5"
+    DEFAULT_SONNET_MODEL = "claude-sonnet-5-6"
     DEFAULT_HAIKU_MODEL = "claude-haiku-5-5"
-    # Not a tier default; selected by the claude-opus shortcut.
+    # Not a tier default; selected by the claude-opus shortcut. Kept on 5.5 because
+    # Anthropic requires 30-day data retention for claude-opus-5-6, and notes are private.
     DEFAULT_OPUS_MODEL = "claude-opus-5-5"
 
     def __init__(
@@ -158,7 +161,7 @@ class AnthropicProvider(VisionProvider):
     def get_display_name(self) -> str:
         """Get display name"""
         if self.actual_model == self.DEFAULT_SONNET_MODEL:
-            return "Claude Sonnet 5.5"
+            return "Claude Sonnet 5.6"
         if self.actual_model == self.DEFAULT_HAIKU_MODEL:
             return "Claude Haiku 5.5"
         if self.actual_model == self.DEFAULT_OPUS_MODEL:
@@ -199,7 +202,7 @@ class AnthropicProvider(VisionProvider):
             except Exception as e:
                 print(f"Could not list Claude models from the API: {e}", file=sys.stderr)
 
-        # Static fallback: current models (checked November 2026)
+        # Static fallback: current models (checked December 2026)
         return [
             cls.DEFAULT_OPUS_MODEL,
             cls.DEFAULT_SONNET_MODEL,

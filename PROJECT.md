@@ -45,7 +45,9 @@ The CLI is feature-complete for the core use case: transcribing handwritten note
 - Providers send images to an LLM and return text — adding a new provider requires only subclassing `VisionProvider`
 - `Transcriber` in core orchestrates batching, page separators, streaming to file — format-agnostic
 
-**BYOK (bring your own key)** — no bundled API credits. Provider keys come from env vars. Default model is the `gemini-flash` shortcut (`gemini-3.8-flash`, best free-tier option).
+**BYOK (bring your own key)** — no bundled API credits. Provider keys come from env vars. Default model is the `gemini-flash` shortcut, which has pointed to `gemini-helium` since 2026-12-27 (before that, `gemini-3.8-flash`). On the benchmark pages Helium made fewer Russian errors than 3.8 Flash (0.0–0.1% vs 0.5–1.2% CER) at about the same speed, and it has a free tier. Claude Sonnet 5.6 was considered as the default: about as accurate and slightly faster, but with no free tier.
+
+**`claude-opus` stays on Opus 5.5 (2026-12-27):** Opus 5.6 costs the same, but Anthropic requires 30-day data retention for it (not for Opus 5.5 or Sonnet 5.6), and handwritten notes are private. It works with `-m anthropic:claude-opus-5-6`, including the refusal fallback; it has not been benchmarked.
 
 **Temperature default: 1.0** — set at the provider level; users can override with `--temperature`. Only Gemini and Ollama use it. Google recommends 1.0 for Gemini 3+, and on Ollama 0.1, 0.5 and 1.0 made no measurable difference (2026-11-27).
 
@@ -87,7 +89,7 @@ The test note referred to below is a 2-page document in English and Russian (pro
 | OpenAI `gpt` → gpt-6.2-sol (one run) | 0.7% | 0.8% | Перевариваю for Переваривая |
 | OpenAI `gpt-mini` → gpt-6-luna (one run) | 3.8% | 13.9% | Скажи, Ленечке, Перевариваю, and more |
 
-Opus also got "Pflaum" right where Sonnet wrote "Pflaumm" both times. Sonnet's 6.3% run is mostly layout: it wrote the closing table as two separate columns. Both OpenAI models read "1980" as "1960" (the Fassbinder line), the kind of digit error the date rule targets. For Cyrillic-heavy notes, Gemini Flash (the default) and `gpt` are the most accurate, `claude-opus` is the better Claude option, and `gpt-mini` is the weakest. The OpenAI runs (2026-11-26) were the first live test of the OpenAI provider; it worked end to end through the CLI.
+Opus also got "Pflaum" right where Sonnet wrote "Pflaumm" both times. Sonnet's 6.3% run is mostly layout: it wrote the closing table as two separate columns. Both OpenAI models read "1980" as "1960" (the Fassbinder line), the kind of digit error the date rule targets. For Cyrillic-heavy notes, Gemini Flash (the default at the time) and `gpt` are the most accurate, `claude-opus` is the better Claude option, and `gpt-mini` is the weakest. The OpenAI runs (2026-11-26) were the first live test of the OpenAI provider; it worked end to end through the CLI.
 
 2026-11-27 local models via Ollama 0.40.17 on an M1 Max, thinking off, CER after stripping Markdown. Ranges span 2–4 runs; times exclude the first run, which includes loading the model.
 
@@ -149,35 +151,50 @@ Opus also got "Pflaum" right where Sonnet wrote "Pflaumm" both times. Sonnet's 6
 - **Page drops with page markers (two-page requests, 4 each):** `claude`, `claude-opus`, `gpt`, `gpt-mini` returned both markers and both pages every time, as did gemma4:26b-a4b, gemma4:latest and gemma4:e4b-it-q8_0 via Ollama. qwen3.5:9b dropped the English page once in 4, with no error and only one marker; the page check catches exactly this. No model ignored the markers.
 - **Ollama `think=False`** is accepted by qwen2.5vl:7b, which has no thinking capability (no error). qwen3-vl:8b still thinks regardless (20,163 characters on one page); the provider now warns about it.
 
+2026-12-27, Claude Sonnet 5.6 on the same pages, one page per request, default effort (`medium`), 4 runs: Russian CER 0.0–0.8% (median 0.2%), English 0.1%, median 3.0 s and 385 output tokens per page. The Russian errors were in unrelated-word lists (щеголь read as щепоть or щёлочь; лишишься as лишившая). The only English error, in every run, was correcting a misspelling that is on the page. The CER script was rewritten for this run, so Markdown stripping may differ slightly from the earlier rows; without any stripping, Russian CER was 0.5–1.3%, still below 5.5.
+
+2026-12-27, gemini-4-carbon, same script and settings (low thinking), 4 runs: Russian CER 0.0–0.1%, English 0.1%, median 5.1 s (one page took 22.7 s) and 250 output tokens per page. The only Russian difference, in two runs, was щётку for щетку; the English one was the same corrected misspelling as Sonnet's.
+
+2026-12-27, gemini-helium and gemini-4-neon, same script, low thinking, 4 runs each, the two models running at the same time:
+
+| Model | Time per page (median) | CER, Russian | CER, English | Output tokens per page (median) |
+|---|---|---|---|---|
+| gemini-helium | 3.9 s | 0.0–0.1% | 0.1% | 718 |
+| gemini-4-neon | 9.5 s | 0.0% | 0.1% | 1062 |
+
+Helium's one Russian error was лишиться for лишишься; Neon had none (its November spot check scored 0.3%). The Gemini version check used to look for a number in the model ID, so `gemini-helium` was treated as an old model and ran at default thinking; IDs without a number now count as current. `gemini-4-helium` is an alias for `gemini-helium`. `gemini-4-argon` is retired, and Google serves requests for it with gemini-4-carbon.
+
 ### Combined results: all models on the benchmark pages
 
-The two `misc/benchmark/` pages, one page per request, CER after stripping Markdown. Sorted by Russian CER. **Bold** = the setting the tool uses now. Local rows come from the 2026-11-27 Ollama benchmark (M1 Max, times exclude the first run, which loads the model); cloud rows from the same day's cloud runs (wall-clock, depends on server load). Rows with 1 run are spot checks; * marks single first runs whose time includes loading the model. The Russian page has ~750 characters, so one wrong letter is ~0.13 points: rows 1–8 are within a few letters of each other.
+The two `misc/benchmark/` pages, one page per request, CER after stripping Markdown. Sorted by Russian CER. **Bold** = the setting the tool uses now. Earlier tables use `gemini-flash` for gemini-3.8-flash. Local rows come from the 2026-11-27 Ollama benchmark (M1 Max, times exclude the first run, which loads the model); cloud rows from the same day's cloud runs, except Sonnet 5.6, gemini-4-carbon, gemini-4-neon and gemini-helium (2026-12-27) (wall-clock, depends on server load). Rows with 1 run are spot checks; * marks single first runs whose time includes loading the model. The Russian page has ~750 characters, so one wrong letter is ~0.13 points: rows 1–10 are within a few letters of each other.
 
 | # | Model | Where | Thinking | Runs | Time, 2 pages | CER, Russian | CER, English |
 |---|---|---|---|---|---|---|---|
-| 1 | gemini-4-carbon | cloud | **low** | 1 | 10 s | 0.0% | 0.1% |
-| 2 | gemini-4-argon | cloud | **low** | 1 | 18 s | 0.0% | 0.1% |
-| 3 | **`gemini-pro`** (gemini-4-hydrogen) | cloud | **low** | 4 | 9–11 s | 0.0–0.3% | 0.1% |
-| 4 | `gemini-pro` | cloud | default | 4 | 15–25 s | 0.1% | 0.1–0.3% |
-| 5 | gemini-4-neon | cloud | **low** | 1 | 22 s | 0.3% | 0.1% |
-| 6 | **`claude-opus`** (Opus 5.5) | cloud | **default** | 4 | 15–20 s | 0.3–0.8% | 0.0% |
-| 7 | `gemini-flash` | cloud | default | 4 | 52–159 s | 0.4–0.8% | 0.2–0.5% |
-| 8 | **`gpt`** (gpt-6.2-sol) | cloud | **default** | 4 | 9–14 s | 0.4–0.9% | 0.0–0.1% |
-| 9 | `gpt` | cloud | low | 4 | 9–10 s | 0.5–0.9% | 0.0–0.1% |
-| 10 | **`gemini-flash`** (CLI default) | cloud | **low** | 4 | 7–9 s | 0.5–1.2% | 0.1% |
-| 11 | `claude-opus` | cloud | low | 4 | 7 s | 1.2–1.9% | 0.0% |
-| 12 | gemini-3.5-flash-lite | cloud | **low** | 1 | 4 s | 1.9% | 0.2% |
-| 13 | **`claude`** (Sonnet 5.5) | cloud | **default** | 4 | 6–7 s | 2.0–2.5% | 0.0–0.1% |
-| 14 | `claude` | cloud | low | 4 | 6–7 s | 2.0–2.5% | 0.0–0.1% |
-| 15 | **gemma4:31b-mlx** | local | **off** | 4 | 30 s | 3.9–4.9% | 1.0–1.3% |
-| 16 | **gemma4:26b-a4b** (`ollama` default) | local | **off** | 4 | 10.5 s | 7.1–9.1% | 1.0–1.1% |
-| 17 | **`gpt-mini`** (gpt-6-luna) | cloud | **default** | 4 | 27–38 s | 8.5–9.2% | 0.7–1.9% |
-| 18 | `gpt-mini` | cloud | low | 4 | 14–16 s | 8.6–12.3% | 0.6–1.2% |
-| 19 | **qwen3.5:9b** | local | **off** | 4 | 12.7 s | 13.4–18.9% | 1.1–1.8% |
-| 20 | **gemma4:e4b-it-q8_0** | local | **off** | 4 | 14.5 s | 19.0–21.0% | 2.0–2.4% |
-| 21 | **gemma4:latest** | local | **off** | 4 | 8.5 s | 19.7–21.3% | 3.0–4.2% |
-| 22 | qwen2.5vl:7b | local | none (no thinking) | 1 | 73 s* | 23.9% | 1.3% |
-| 23 | qwen3-vl:8b | local | thinks regardless | 1 | 503 s* | 31.8% | 1.6% |
+| 1 | gemini-4-neon | cloud | **low** | 4 | 17–23 s | 0.0% | 0.1% |
+| 2 | gemini-4-argon (retired 2026-12-15) | cloud | **low** | 1 | 18 s | 0.0% | 0.1% |
+| 3 | **`gemini-flash`** (gemini-helium, CLI default) | cloud | **low** | 4 | 7–9 s | 0.0–0.1% | 0.1% |
+| 4 | gemini-4-carbon | cloud | **low** | 4 | 9–27 s | 0.0–0.1% | 0.1% |
+| 5 | **`gemini-pro`** (gemini-4-hydrogen) | cloud | **low** | 4 | 9–11 s | 0.0–0.3% | 0.1% |
+| 6 | `gemini-pro` | cloud | default | 4 | 15–25 s | 0.1% | 0.1–0.3% |
+| 7 | **`claude-sonnet`** (Sonnet 5.6) | cloud | **default** | 4 | 6–11 s | 0.0–0.8% | 0.1% |
+| 8 | **`claude-opus`** (Opus 5.5) | cloud | **default** | 4 | 15–20 s | 0.3–0.8% | 0.0% |
+| 9 | gemini-3.8-flash | cloud | default | 4 | 52–159 s | 0.4–0.8% | 0.2–0.5% |
+| 10 | **`gpt`** (gpt-6.2-sol) | cloud | **default** | 4 | 9–14 s | 0.4–0.9% | 0.0–0.1% |
+| 11 | `gpt` | cloud | low | 4 | 9–10 s | 0.5–0.9% | 0.0–0.1% |
+| 12 | gemini-3.8-flash (CLI default until 2026-12-27) | cloud | **low** | 4 | 7–9 s | 0.5–1.2% | 0.1% |
+| 13 | `claude-opus` | cloud | low | 4 | 7 s | 1.2–1.9% | 0.0% |
+| 14 | gemini-3.5-flash-lite | cloud | **low** | 1 | 4 s | 1.9% | 0.2% |
+| 15 | claude-sonnet-5-5 | cloud | default | 4 | 6–7 s | 2.0–2.5% | 0.0–0.1% |
+| 16 | claude-sonnet-5-5 | cloud | low | 4 | 6–7 s | 2.0–2.5% | 0.0–0.1% |
+| 17 | **gemma4:31b-mlx** | local | **off** | 4 | 30 s | 3.9–4.9% | 1.0–1.3% |
+| 18 | **gemma4:26b-a4b** (`ollama` default) | local | **off** | 4 | 10.5 s | 7.1–9.1% | 1.0–1.1% |
+| 19 | **`gpt-mini`** (gpt-6-luna) | cloud | **default** | 4 | 27–38 s | 8.5–9.2% | 0.7–1.9% |
+| 20 | `gpt-mini` | cloud | low | 4 | 14–16 s | 8.6–12.3% | 0.6–1.2% |
+| 21 | **qwen3.5:9b** | local | **off** | 4 | 12.7 s | 13.4–18.9% | 1.1–1.8% |
+| 22 | **gemma4:e4b-it-q8_0** | local | **off** | 4 | 14.5 s | 19.0–21.0% | 2.0–2.4% |
+| 23 | **gemma4:latest** | local | **off** | 4 | 8.5 s | 19.7–21.3% | 3.0–4.2% |
+| 24 | qwen2.5vl:7b | local | none (no thinking) | 1 | 73 s* | 23.9% | 1.3% |
+| 25 | qwen3-vl:8b | local | thinks regardless | 1 | 503 s* | 31.8% | 1.6% |
 
 Not on these pages (test note only): the older gemma4:31b build, gemma4:12b, qwen3.8:27b, muse-glimmer:30b-mlx. Not tested at all: `claude-haiku`. Two-page runs are left out because the pages are translations of each other and models borrow across them. The README's "How the models compare" table is a shortened version of this one; update both together.
 
@@ -187,7 +204,7 @@ Not on these pages (test note only): the older gemma4:31b build, gemma4:12b, qwe
 
 ### Open questions
 - **Memory guidance.** `ollama ps` on the M1 Max shows gemma4:26b-a4b at 16–17 GB and qwen3.5:9b at about 8 GB once loaded, which fits the README's "32 GB / 16 GB" with room for the OS. Still unchecked on smaller machines.
-- **Low thinking and dates.** Gemini 3+ now uses low thinking, measured only on pages with a few numbers and no year (every digit right in 44 page runs at both levels). Year misreads in date headers (~11% on ~250 journal pages, at default thinking) are the known weak spot. Test: run ~100+ dated pages through Gemini Flash at low and default thinking and compare the counts of header-date warnings (no reference transcriptions needed). If low is worse, go back to default thinking for Flash.
+- **Low thinking and dates.** Gemini 3+ now uses low thinking, measured only on pages with a few numbers and no year (every digit right in 44 page runs at both levels). Year misreads in date headers (~11% on ~250 journal pages, at default thinking) are the known weak spot. Helium, the default since 2026-12-27, has not been tested on dates either. Test: run ~100+ dated pages through Gemini Flash at low and default thinking and compare the counts of header-date warnings (no reference transcriptions needed). If low is worse, go back to default thinking for Flash.
 - **A flag for the thinking level?** Gemini 3+ now always uses low thinking. If a hard page ever needs more, a `--thinking` option could expose the level for every provider (Gemini level, Claude/OpenAI effort).
 - **Resume/checkpoint** support for large documents (partial transcription on failure).
 - **HTML report** output from the test suite.

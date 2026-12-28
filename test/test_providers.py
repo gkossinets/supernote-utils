@@ -106,7 +106,7 @@ class TestGoogleProvider:
         assert thresholds == {google_module.types.HarmBlockThreshold.OFF}
         assert len(config.safety_settings) == 4
 
-    @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"])
+    @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-helium"])
     def test_gemini_3_and_later_use_low_thinking(self, fake_genai_client, model):
         GoogleProvider(api_key="k", model=model).transcribe_image(_image(), "PROMPT")
         config = fake_genai_client.models.generate_content.call_args.kwargs["config"]
@@ -166,7 +166,7 @@ class TestGoogleProvider:
         with pytest.raises(ProviderAPIError, match="boom"):
             provider.transcribe_image(_image(), "PROMPT")
 
-    @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-carbon"])
+    @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-carbon", "gemini-helium"])
     def test_current_models_default_to_temperature_one(self, fake_genai_client, model):
         provider = GoogleProvider(api_key="k", model=model, temperature=0.2)
         assert provider.temperature == 1.0
@@ -187,6 +187,9 @@ class TestGoogleProvider:
         models = GoogleProvider.list_available_models(api_key=None)
         assert GoogleProvider.DEFAULT_FLASH_MODEL in models
         assert GoogleProvider.DEFAULT_PRO_MODEL in models
+        assert "gemini-3.8-flash" in models
+        assert len(models) == len(set(models))
+        assert "gemini-4-argon" not in models  # retired 2026-12-15
 
 
 # ---------------------------------------------------------------------------
@@ -218,8 +221,20 @@ def fake_anthropic_client(monkeypatch):
 
 class TestAnthropicProvider:
     def test_default_models_are_current(self, fake_anthropic_client):
-        assert AnthropicProvider(api_key="k").actual_model == "claude-sonnet-5-5"
+        assert AnthropicProvider(api_key="k").actual_model == "claude-sonnet-5-6"
         assert AnthropicProvider(api_key="k", use_sonnet=False).actual_model == "claude-haiku-5-5"
+
+    def test_default_sonnet_display_name_matches_model(self, fake_anthropic_client):
+        assert AnthropicProvider(api_key="k").get_display_name() == "Claude Sonnet 5.6"
+
+    def test_opus_5_6_requests_fallback(self, fake_anthropic_client):
+        AnthropicProvider(api_key="k", model="claude-opus-5-6").transcribe_image(_image(), "PROMPT")
+        assert fake_anthropic_client.beta.messages.create.call_args.kwargs["fallbacks"] == "default"
+
+    def test_previous_sonnet_still_requests_fallback(self, fake_anthropic_client):
+        # Users can still pin it with -m anthropic:claude-sonnet-5-5.
+        AnthropicProvider(api_key="k", model="claude-sonnet-5-5").transcribe_image(_image(), "PROMPT")
+        assert fake_anthropic_client.beta.messages.create.call_args.kwargs["fallbacks"] == "default"
 
     def test_missing_api_key_raises(self, fake_anthropic_client):
         with pytest.raises(ProviderNotAvailableError):
@@ -357,10 +372,10 @@ class TestParseModelSpec:
 class TestDescribeShortcuts:
     def test_every_shortcut_resolves_to_a_concrete_model(self):
         described = describe_shortcuts()
-        assert described["claude"] == "anthropic:claude-sonnet-5-5"
+        assert described["claude"] == "anthropic:claude-sonnet-5-6"
         assert described["claude-haiku"] == "anthropic:claude-haiku-5-5"
         assert described["claude-opus"] == "anthropic:claude-opus-5-5"
-        assert described["gemini-flash"] == f"google:{GoogleProvider.DEFAULT_FLASH_MODEL}"
+        assert described["gemini-flash"] == "google:gemini-helium"
         assert described["gemini-pro"] == f"google:{GoogleProvider.DEFAULT_PRO_MODEL}"
         assert described["gpt"] == f"openai:{OpenAIProvider.DEFAULT_MODEL}"
         assert described["gpt-mini"] == f"openai:{OpenAIProvider.DEFAULT_MINI_MODEL}"
