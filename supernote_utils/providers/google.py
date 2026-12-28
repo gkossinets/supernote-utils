@@ -16,8 +16,10 @@ except ImportError:
     types = None
 
 
-# Handwritten notes trip Gemini's default safety filters far more often than they
-# contain anything harmful, so only block content the API rates as high risk.
+# Turn off the adjustable content filters: they score how likely text is to be unsafe,
+# not how severe it is, so a journal entry that merely mentions something offensive can
+# be blocked. OFF is also Google's documented default for Gemini 2.5 and later. Built-in
+# protections (reported as PROHIBITED_CONTENT) are separate and cannot be turned off.
 _SAFETY_CATEGORIES = (
     "HARM_CATEGORY_DANGEROUS_CONTENT",
     "HARM_CATEGORY_HARASSMENT",
@@ -124,7 +126,7 @@ class GoogleProvider(VisionProvider):
             safety_settings=[
                 types.SafetySetting(
                     category=category,
-                    threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
+                    threshold=types.HarmBlockThreshold.OFF,
                 )
                 for category in _SAFETY_CATEGORIES
             ],

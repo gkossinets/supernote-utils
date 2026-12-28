@@ -103,7 +103,7 @@ class TestGoogleProvider:
         config = fake_genai_client.models.generate_content.call_args.kwargs["config"]
         assert config.temperature == 0.3
         thresholds = {s.threshold for s in config.safety_settings}
-        assert thresholds == {google_module.types.HarmBlockThreshold.BLOCK_ONLY_HIGH}
+        assert thresholds == {google_module.types.HarmBlockThreshold.OFF}
         assert len(config.safety_settings) == 4
 
     @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"])
